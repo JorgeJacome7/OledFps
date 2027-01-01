@@ -62,6 +62,10 @@ whoami /groups | Select-String S-1-5-32-559
 
 Suele requerir **cerrar sesión y volver a entrar**. El protector, los mandos y el resto de funciones no necesitan ningún permiso especial.
 
+## Descargar
+
+Si no quieres compilar, baja `OledFps-v1.0.0-x64.exe` desde [Releases](https://github.com/JorgeJacome7/OledFps/releases). El ejecutable no está firmado, así que Windows SmartScreen puede avisar la primera vez (*Más información*, *Ejecutar de todos modos*); puedes comparar su SHA-256 con el de la página de la versión o compilarlo tú mismo.
+
 ## Compilar
 
 Requisitos: Visual Studio Build Tools 2022 con "Desarrollo para escritorio con C++" (incluye el SDK de Windows) y Git.
@@ -102,4 +106,4 @@ Los rangos reflejan medir con y sin un juego abierto. La sesión ETW del contado
 
 ## Licencias
 
-[PresentMon](https://github.com/GameTechDev/PresentMon) es MIT © Intel Corporation; su licencia está en `LICENSES\PresentMon-LICENSE.txt` y `third_party\PresentMon\LICENSE.txt`. Este proyecto todavía no declara una licencia propia para su código.
+[PresentMon](https://github.com/GameTechDev/PresentMon) es MIT © Intel Corporation; su licencia está en `LICENSES\PresentMon-LICENSE.txt` y `third_party\PresentMon\LICENSE.txt`. El código propio de este proyecto es MIT (ver `LICENSE`).
