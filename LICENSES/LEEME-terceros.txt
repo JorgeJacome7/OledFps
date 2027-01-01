@@ -1,0 +1,12 @@
+Componentes de terceros incluidos en este proyecto
+===================================================
+
+PresentMon (Intel Corporation)
+  Origen:   https://github.com/GameTechDev/PresentMon  (etiqueta v2.6.1, commit 95d0312ab564d89f4b98278a3501ba347259f6cb)
+  Licencia: MIT. Texto completo en LICENSES/PresentMon-LICENSE.txt
+  Uso:      las carpetas PresentData/ e IntelPresentMon/CommonUtilities/ se compilan dentro de OledFps.exe
+            para leer los eventos de presentacion de Windows (ETW). No se modificaron sus archivos.
+            La copia completa del repositorio esta en third_party/PresentMon/ (con su LICENSE.txt y THIRD_PARTY.txt).
+
+Nota: src/log_stub.cpp reemplaza el sistema de registro interno de PresentMon (que necesitaria la
+biblioteca cereal) por una version vacia; es codigo propio de este proyecto.
