@@ -374,6 +374,7 @@ void OpenSettings(HINSTANCE hi, Config* cfg, const SettingsHooks& hooks) {
     if (S.hwnd) { ShowWindow(S.hwnd, SW_SHOWNORMAL); SetForegroundWindow(S.hwnd); return; }
     WNDCLASSW wc = {};
     wc.lpfnWndProc = Proc; wc.hInstance = hi; wc.lpszClassName = kCls;
+    wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1));
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     RegisterClassW(&wc);

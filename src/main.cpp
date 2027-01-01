@@ -114,24 +114,9 @@ static bool SetStartup(bool on, const wchar_t* dir = nullptr) {
 
 // ---------- bandeja ----------
 static HICON MakeIcon() {
-    const int n = 16;
-    HDC dc = GetDC(nullptr);
-    HDC m = CreateCompatibleDC(dc);
-    HBITMAP color = CreateCompatibleBitmap(dc, n, n), mask = CreateBitmap(n, n, 1, 1, nullptr);
-    HGDIOBJ old = SelectObject(m, color);
-    RECT r = {0, 0, n, n};
-    HBRUSH bg = CreateSolidBrush(RGB(20, 24, 28));
-    FillRect(m, &r, bg); DeleteObject(bg);
-    HBRUSH fg = CreateSolidBrush(RGB(80, 220, 140));
-    RECT bar1 = {3, 9, 6, 14}, bar2 = {7, 5, 10, 14}, bar3 = {11, 2, 14, 14};
-    FillRect(m, &bar1, fg); FillRect(m, &bar2, fg); FillRect(m, &bar3, fg); DeleteObject(fg);
-    SelectObject(m, mask);
-    FillRect(m, &r, (HBRUSH)GetStockObject(BLACK_BRUSH));
-    SelectObject(m, old);
-    ICONINFO ii = {TRUE, 0, 0, mask, color};
-    HICON ic = CreateIconIndirect(&ii);
-    DeleteObject(color); DeleteObject(mask); DeleteDC(m); ReleaseDC(nullptr, dc);
-    return ic;
+    int n = GetSystemMetrics(SM_CXSMICON);
+    HICON ic = (HICON)LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON, n, n, LR_DEFAULTCOLOR);
+    return ic ? ic : LoadIconW(nullptr, IDI_APPLICATION);
 }
 
 static void UpdateTray(const wchar_t* balloon = nullptr) {
