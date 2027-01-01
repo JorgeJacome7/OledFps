@@ -1,6 +1,7 @@
 // OledFps - protector de pantalla para OLED
 #pragma once
 #include <windows.h>
+#include "drops.h"
 #include <string>
 #include <vector>
 #include "config.h"
@@ -38,9 +39,8 @@ public:
     static LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
 
 private:
-    struct Drop { float x, y, speed; int len; float hue; };
     struct Win {
-        HWND hwnd; RECT rc; std::vector<Drop> drops; int cols, rows;
+        HWND hwnd; RECT rc; DropField field;
     };
     ULONGLONG IdleMs() const;
     bool TargetsAllMonitors(const std::vector<MonitorInfo>& all, const std::vector<MonitorInfo>& targets) const;
@@ -53,7 +53,6 @@ private:
     std::vector<HWND> hiddenBars_;
     void Show(const std::vector<MonitorInfo>& targets, bool forced);
     void Destroy();
-    void Respawn(Win& w, Drop& d, bool initial);
     void TurnScreenOff();
     void WakeScreen();
     void SetTimers(bool fast);

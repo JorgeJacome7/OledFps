@@ -19,7 +19,7 @@ rc /nologo /fo "%OUT%\obj\app.res" "%ROOT%res\oledfps.rc" || exit /b 1
 set CFLAGS=/nologo /std:c++latest /O2 /MT /EHsc /GL /DNDEBUG /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN=0 /DNOMINMAX /W3 /I"%PM%" /I"%PM%\PresentData" /Fo"%OUT%\obj\\"
 cl %CFLAGS% /MP /Fe:"%OUT%\OledFps.exe" ^
   "%OUT%\obj\app.res" ^
-  "%ROOT%src\main.cpp" "%ROOT%src\config.cpp" "%ROOT%src\fps.cpp" "%ROOT%src\overlay.cpp" "%ROOT%src\pad.cpp" "%ROOT%src\saver.cpp" "%ROOT%src\gpu.cpp" "%ROOT%src\audio.cpp" "%ROOT%src\settings.cpp" "%ROOT%src\popup.cpp" ^
+  "%ROOT%src\main.cpp" "%ROOT%src\config.cpp" "%ROOT%src\fps.cpp" "%ROOT%src\overlay.cpp" "%ROOT%src\pad.cpp" "%ROOT%src\saver.cpp" "%ROOT%src\gpu.cpp" "%ROOT%src\audio.cpp" "%ROOT%src\settings.cpp" "%ROOT%src\popup.cpp" "%ROOT%src\drops.cpp" ^
   "%PM%\PresentData\Debug.cpp" "%PM%\PresentData\GpuTrace.cpp" "%PM%\PresentData\InterPresentActivity.cpp" ^
   "%PM%\PresentData\NvidiaTraceConsumer.cpp" "%PM%\PresentData\PresentMonTraceConsumer.cpp" ^
   "%CU%\Hash.cpp" "%CU%\Memory.cpp" "%CU%\Qpc.cpp" "%CU%\PrecisionWaiter.cpp" "%CU%\Exception.cpp" "%CU%\str\String.cpp" "%CU%\win\Handle.cpp" ^

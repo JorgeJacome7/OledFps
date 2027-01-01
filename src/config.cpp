@@ -174,7 +174,7 @@ void Config::Load() {
     animatedDesktop = S(L"protector", L"fondo_animado_monitores", L"");
     hideTaskbarMin = (double)I(L"protector", L"ocultar_barra_minutos", 0);
     logEnabled = I(L"protector", L"registro", 0) != 0;
-    drops = std::clamp(I(L"protector", L"gotas", 6), 1, 60);
+    drops = std::clamp(I(L"protector", L"gotas", 6), 1, 500);
     saverFps = std::clamp(I(L"protector", L"fps", 15), 5, 60);
     cellPx = std::clamp(I(L"protector", L"pixel", 4), 2, 16);
     if (ParseHotkey(S(L"protector", L"atajo_pausar", L"ctrl+alt+p"), &h)) hkPause = h;

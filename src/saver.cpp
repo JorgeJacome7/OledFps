@@ -1,4 +1,5 @@
 ﻿#include "saver.h"
+#include "drops.h"
 #include <objbase.h>
 #include <dwmapi.h>
 #include <powrprof.h>
@@ -201,10 +202,7 @@ void Saver::Show(const std::vector<MonitorInfo>& targets, bool forced) {
                                  m.rc.left, m.rc.top, m.rc.right - m.rc.left, m.rc.bottom - m.rc.top,
                                  nullptr, nullptr, GetModuleHandleW(nullptr), this);
         if (!w.hwnd) continue;
-        w.cols = std::max(1, (int)(w.rc.right - w.rc.left) / cfg_->cellPx);
-        w.rows = std::max(1, (int)(w.rc.bottom - w.rc.top) / cfg_->cellPx);
-        w.drops.resize(cfg_->drops);
-        for (auto& d : w.drops) Respawn(w, d, true);
+        w.field.Init((int)(w.rc.right - w.rc.left) / cfg_->cellPx, (int)(w.rc.bottom - w.rc.top) / cfg_->cellPx, cfg_->drops, (uint32_t)(Rand() * 4e9f) + 1, cfg_->drops >= 40);
         // por encima de la barra de tareas, sin activarse ni tomar el foco
         SetWindowPos(w.hwnd, HWND_TOPMOST, m.rc.left, m.rc.top, m.rc.right - m.rc.left, m.rc.bottom - m.rc.top,
                      SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -214,28 +212,6 @@ void Saver::Show(const std::vector<MonitorInfo>& targets, bool forced) {
     if (wins_.empty()) return;
     state_ = Showing;
     SetTimers(true);
-}
-
-void Saver::Respawn(Win& w, Drop& d, bool initial) {
-    d.x = (float)(int)(Rand() * w.cols);
-    d.len = 6 + (int)(Rand() * 8);
-    d.speed = 2.5f + Rand() * 5.0f;            // celdas por segundo
-    d.hue = Rand() * 360.0f;
-    d.y = initial ? Rand() * (float)w.rows : -(float)d.len - Rand() * 40.0f;   // empiezan escalonadas
-}
-
-static COLORREF Hsv(float h, float s, float v) {
-    float c = v * s, x = c * (1 - fabsf(fmodf(h / 60.0f, 2) - 1)), m = v - c, r, g, b;
-    int i = (int)(h / 60.0f) % 6;
-    switch (i) {
-    case 0: r = c; g = x; b = 0; break;
-    case 1: r = x; g = c; b = 0; break;
-    case 2: r = 0; g = c; b = x; break;
-    case 3: r = 0; g = x; b = c; break;
-    case 4: r = x; g = 0; b = c; break;
-    default: r = c; g = 0; b = x; break;
-    }
-    return RGB((int)((r + m) * 255), (int)((g + m) * 255), (int)((b + m) * 255));
 }
 
 void Saver::OnAnimTimer() {
@@ -292,29 +268,7 @@ void Saver::OnAnimTimer() {
     for (auto& w : wins_) {
         HDC dc = GetDC(w.hwnd);
         if (!dc) continue;
-        for (auto& d : w.drops) {
-            int x = (int)d.x * cp;
-            // borrar la huella anterior de la gota
-            int oy0 = (int)floorf(d.y) - d.len, oy1 = (int)floorf(d.y);
-            RECT er = {x, std::max(0, oy0 * cp), x + cp, std::max(0, (oy1 + 1) * cp)};
-            if (er.bottom > er.top) {
-                SetBkColor(dc, RGB(0, 0, 0));
-                ExtTextOutW(dc, 0, 0, ETO_OPAQUE, &er, nullptr, 0, nullptr);
-            }
-            d.y += d.speed * dt;
-            d.hue = fmodf(d.hue + 12.0f * dt, 360.0f);     // el color cambia con el tiempo
-            if ((int)floorf(d.y) - d.len > w.rows) { Respawn(w, d, false); continue; }
-            // cabeza tenue (maximo ~30% de brillo) que se apaga hacia la cola
-            for (int i = 0; i < d.len; i++) {
-                int cy = (int)floorf(d.y) - i;
-                if (cy < 0 || cy >= w.rows) continue;
-                float f = 1.0f - (float)i / d.len;
-                COLORREF c = Hsv(fmodf(d.hue + i * 6.0f, 360.0f), 0.85f, 0.04f + 0.26f * f * f);
-                RECT cr = {x, cy * cp, x + cp - 1, cy * cp + cp - 1};   // 1 px de separacion
-                SetBkColor(dc, c);
-                ExtTextOutW(dc, 0, 0, ETO_OPAQUE, &cr, nullptr, 0, nullptr);
-            }
-        }
+        w.field.Update(dc, cp, dt);
         ReleaseDC(w.hwnd, dc);
     }
 }

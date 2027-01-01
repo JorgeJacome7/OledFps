@@ -2,6 +2,8 @@
 // Solo existe mientras esta abierta: al cerrarla se destruye y no consume nada.
 #include "settings.h"
 #include "saver.h"
+#include "drops.h"
+#include <commctrl.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -9,6 +11,7 @@
 #include <set>
 #include <string>
 #include <vector>
+#pragma comment(lib, "comctl32.lib")
 #pragma comment(linker, "\"/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
 namespace {
@@ -17,7 +20,7 @@ enum {
     ID_C_DIM = 1010, ID_C_OFF, ID_C_BAR,
     ID_K_LOW = 1020, ID_K_VRAM, ID_K_TEMP, ID_K_FULL, ID_K_REQ, ID_K_AUDIO, ID_K_PAD, ID_K_PAUSE,
     ID_A_CORNER = 1030, ID_A_SIZE, ID_A_OPAC, ID_A_COLOR,
-    ID_CLOSE = 1040,
+    ID_ANIM_BTN = 1036, ID_CLOSE = 1040,
 };
 const wchar_t* kCls = L"OledFpsSettingsWnd";
 
@@ -312,6 +315,137 @@ void OnCheck(int id) {
     }
 }
 
+// ---------------- ventana de animacion: vista previa y cantidad de gotas ----------------
+struct Anim {
+    HWND hwnd = nullptr, track = nullptr;
+    DropField field;
+    HDC mem = nullptr; HBITMAP bmp = nullptr, old = nullptr;
+    int count = 6, pw = 520, ph = 260;
+    static constexpr int cp = 5;
+} G;
+const wchar_t* kAnimCls = L"OledFpsAnimWnd";
+const int ID_TRACK = 2001, ID_P1 = 2002, ID_P2 = 2003, ID_P3 = 2004, ID_P4 = 2005, ID_TEST = 2006, ID_ACLOSE = 2007;
+const int kMaxDrops = 500;
+
+int PosToCount(int pos) { return std::max(1, (int)(exp(pos / 100.0 * log((double)kMaxDrops)) + 0.5)); }
+int CountToPos(int n) { return (int)(log((double)std::max(1, n)) / log((double)kMaxDrops) * 100.0 + 0.5); }
+const wchar_t* Nombre(int n) { return n < 15 ? L"pocas, como ahora" : n < 40 ? L"algunas" : n < 150 ? L"muchas" : L"cascada de arcoiris"; }
+
+RECT PreviewRect() { return RECT{PX(20), PX(56), PX(20) + G.pw, PX(56) + G.ph}; }
+
+void ResetField() {
+    // densidad fiel a la pantalla elegida: gotas por columna iguales; como minimo 2 para que se vea algo
+    int realCols = 480;
+    if (!S.mons.empty()) { const RECT& r = S.mons[std::min(S.sel, (int)S.mons.size() - 1)].rc; realCols = std::max(1, (int)(r.right - r.left) / std::max(1, S.cfg->cellPx)); }
+    int cols = G.pw / (G.cp * 1), rows = G.ph / G.cp;
+    int n = std::max(2, (int)((double)G.count * cols / realCols + 0.5));
+    G.field.Init(cols, rows, n, GetTickCount() | 1, G.count >= 40);
+}
+
+void AnimTick() {
+    if (!G.hwnd) return;
+    RECT pr = PreviewRect();
+    RECT all = {0, 0, G.pw, G.ph};
+    FillRect(G.mem, &all, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    G.field.Update(G.mem, G.cp, 1.0f / 15.0f);
+    HDC dc = GetDC(G.hwnd);
+    BitBlt(dc, pr.left, pr.top, G.pw, G.ph, G.mem, 0, 0, SRCCOPY);
+    ReleaseDC(G.hwnd, dc);
+}
+
+void AnimSetCount(int n, bool moveSlider) {
+    G.count = std::clamp(n, 1, kMaxDrops);
+    S.cfg->drops = G.count;
+    S.cfg->SaveInt(L"protector", L"gotas", G.count);
+    if (moveSlider) SendMessageW(G.track, TBM_SETPOS, TRUE, CountToPos(G.count));
+    ResetField();
+    InvalidateRect(G.hwnd, nullptr, FALSE);
+}
+
+void AnimPaint(HDC dc) {
+    SetBkMode(dc, TRANSPARENT);
+        RECT pr = PreviewRect();
+        Txt(dc, L"Animacion del protector", CR(20, 14, 400, 44), kText, S.fontT);
+        RECT fr = {pr.left - 1, pr.top - 1, pr.right + 1, pr.bottom + 1};
+        HBRUSH fb = CreateSolidBrush(kLine); FrameRect(dc, &fr, fb); DeleteObject(fb);
+        wchar_t t[160]; swprintf_s(t, L"Cantidad de gotas: %d   (%s)", G.count, Nombre(G.count));
+        Txt(dc, t, CR(20, 330, 540, 352), kText, S.fontB);
+        Txt(dc, L"Vista previa aproximada de la pantalla seleccionada; la densidad es la real.", CR(20, 36, 540, 54), kMuted, S.font);
+        Txt(dc, L"Mas gotas = mas pixeles encendidos a la vez. Para la mayor proteccion del OLED conviene usar pocas; muchas es para lucirlo.", CR(20, 424, 540, 462), kMuted, S.font, DT_LEFT | DT_TOP | DT_WORDBREAK);
+    BitBlt(dc, pr.left, pr.top, G.pw, G.ph, G.mem, 0, 0, SRCCOPY);
+}
+
+LRESULT CALLBACK AnimProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_ERASEBKGND: {
+        RECT cl; GetClientRect(h, &cl);
+        HBRUSH bg = CreateSolidBrush(kBg); FillRect((HDC)w, &cl, bg); DeleteObject(bg);
+        return 1;
+    }
+    case WM_PAINT: { PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); AnimPaint(dc); EndPaint(h, &ps); return 0; }
+    case WM_PRINTCLIENT: { RECT cl; GetClientRect(h, &cl); HBRUSH bg = CreateSolidBrush(kBg); FillRect((HDC)w, &cl, bg); DeleteObject(bg); AnimPaint((HDC)w); return 0; }
+    case WM_HSCROLL:
+        if ((HWND)l == G.track) AnimSetCount(PosToCount((int)SendMessageW(G.track, TBM_GETPOS, 0, 0)), false);
+        return 0;
+    case WM_TIMER: AnimTick(); return 0;
+    case WM_COMMAND:
+        switch (LOWORD(w)) {
+        case ID_P1: AnimSetCount(6, true); break;
+        case ID_P2: AnimSetCount(30, true); break;
+        case ID_P3: AnimSetCount(120, true); break;
+        case ID_P4: AnimSetCount(400, true); break;
+        case ID_TEST: if (S.hooks.testNow) S.hooks.testNow(); break;
+        case ID_ACLOSE: DestroyWindow(h); break;
+        }
+        return 0;
+    case WM_CLOSE: DestroyWindow(h); return 0;
+    case WM_DESTROY:
+        KillTimer(h, 1);
+        if (G.mem) { SelectObject(G.mem, G.old); DeleteObject(G.bmp); DeleteDC(G.mem); }
+        G = Anim();
+        return 0;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+
+void OpenAnim() {
+    if (G.hwnd) { SetForegroundWindow(G.hwnd); return; }
+    INITCOMMONCONTROLSEX ic = {sizeof ic, ICC_BAR_CLASSES}; InitCommonControlsEx(&ic);
+    HINSTANCE hi = GetModuleHandleW(nullptr);
+    WNDCLASSW wc = {};
+    wc.lpfnWndProc = AnimProc; wc.hInstance = hi; wc.lpszClassName = kAnimCls;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW); wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1));
+    RegisterClassW(&wc);
+    G = Anim();
+    G.pw = PX(520) / G.cp * G.cp; G.ph = PX(260) / G.cp * G.cp;
+    RECT rc = {0, 0, PX(560), PX(530)};
+    AdjustWindowRect(&rc, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE);
+    G.hwnd = CreateWindowExW(0, kAnimCls, L"OledFps - Animacion", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+                             CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top, S.hwnd, nullptr, hi, nullptr);
+    if (!G.hwnd) return;
+    G.count = std::clamp(S.cfg->drops, 1, kMaxDrops);
+    auto mk = [&](const wchar_t* cls, const wchar_t* tx, DWORD st, int x, int y, int w, int h, int id) {
+        HWND c = CreateWindowExW(0, cls, tx, WS_CHILD | WS_VISIBLE | st, PX(x), PX(y), PX(w), PX(h), G.hwnd, (HMENU)(INT_PTR)id, hi, nullptr);
+        SendMessageW(c, WM_SETFONT, (WPARAM)S.font, TRUE); return c;
+    };
+    G.track = mk(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, 16, 360, 528, 30, ID_TRACK);
+    SendMessageW(G.track, TBM_SETRANGE, TRUE, MAKELONG(0, 100));
+    SendMessageW(G.track, TBM_SETPOS, TRUE, CountToPos(G.count));
+    mk(L"BUTTON", L"Pocas (6)", BS_PUSHBUTTON | WS_TABSTOP, 20, 394, 120, 26, ID_P1);
+    mk(L"BUTTON", L"Algunas (30)", BS_PUSHBUTTON | WS_TABSTOP, 148, 394, 120, 26, ID_P2);
+    mk(L"BUTTON", L"Muchas (120)", BS_PUSHBUTTON | WS_TABSTOP, 276, 394, 120, 26, ID_P3);
+    mk(L"BUTTON", L"Cascada (400)", BS_PUSHBUTTON | WS_TABSTOP, 404, 394, 136, 26, ID_P4);
+    mk(L"BUTTON", L"Probar a pantalla completa", BS_PUSHBUTTON | WS_TABSTOP, 20, 478, 220, 30, ID_TEST);
+    mk(L"BUTTON", L"Cerrar", BS_DEFPUSHBUTTON | WS_TABSTOP, 430, 478, 110, 30, ID_ACLOSE);
+    HDC sdc = GetDC(nullptr);
+    G.mem = CreateCompatibleDC(sdc); G.bmp = CreateCompatibleBitmap(sdc, G.pw, G.ph); G.old = (HBITMAP)SelectObject(G.mem, G.bmp);
+    ReleaseDC(nullptr, sdc);
+    ResetField();
+    SetTimer(G.hwnd, 1, 66, nullptr);
+    ShowWindow(G.hwnd, SW_SHOW);
+    SetForegroundWindow(G.hwnd);
+}
+
 LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     switch (m) {
     case WM_PAINT: { PAINTSTRUCT ps; BeginPaint(h, &ps); EndPaint(h, &ps); return 0; }
@@ -351,6 +485,7 @@ LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (id <= ID_SEL_FPS) SaverToggle(id); else OnCheck(id);
         }
         else if (((id >= ID_C_DIM && id <= ID_C_BAR) || (id >= ID_A_CORNER && id <= ID_A_COLOR)) && code == CBN_SELCHANGE) OnCombo(id);
+        else if (id == ID_ANIM_BTN) OpenAnim();
         else if (id == ID_CLOSE) DestroyWindow(h);
         return 0;
     }
@@ -363,6 +498,7 @@ LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (S.font) DeleteObject(S.font);
         if (S.fontB) DeleteObject(S.fontB);
         if (S.fontT) DeleteObject(S.fontT);
+        if (G.hwnd) DestroyWindow(G.hwnd);
         S = State();
         return 0;
     }
@@ -417,6 +553,7 @@ void OpenSettings(HINSTANCE hi, Config* cfg, const SettingsHooks& hooks) {
     Mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 300, 472, 112, 200, ID_A_SIZE);
     Mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 486, 472, 80, 200, ID_A_OPAC);
     Mk(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 636, 472, 112, 200, ID_A_COLOR);
+    Mk(L"BUTTON", L"Animacion del protector...", BS_PUSHBUTTON | WS_TABSTOP, 154, 678, 216, 30, ID_ANIM_BTN);
     Mk(L"BUTTON", L"Cerrar", BS_DEFPUSHBUTTON | WS_TABSTOP, 32, 678, 110, 30, ID_CLOSE);
     RefreshAll();
     ShowWindow(S.hwnd, SW_SHOW);
@@ -439,6 +576,35 @@ bool SettingsSnapshot(HINSTANCE hi, Config* cfg, const wchar_t* path) {
     HBITMAP bmp = CreateDIBSection(sdc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
     HGDIOBJ old = SelectObject(mdc, bmp);
     PrintWindow(S.hwnd, mdc, PW_RENDERFULLCONTENT);
+    HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    bool ok = f != INVALID_HANDLE_VALUE;
+    if (ok) {
+        BITMAPFILEHEADER fh = {}; fh.bfType = 0x4D42; fh.bfOffBits = sizeof fh + sizeof bi.bmiHeader; fh.bfSize = fh.bfOffBits + w * h * 4;
+        DWORD wr; WriteFile(f, &fh, sizeof fh, &wr, nullptr); WriteFile(f, &bi.bmiHeader, sizeof bi.bmiHeader, &wr, nullptr);
+        WriteFile(f, bits, w * h * 4, &wr, nullptr); CloseHandle(f);
+    }
+    SelectObject(mdc, old); DeleteObject(bmp); DeleteDC(mdc); ReleaseDC(nullptr, sdc);
+    CloseSettings();
+    return ok;
+}
+
+bool AnimSnapshot(HINSTANCE hi, Config* cfg, const wchar_t* path, int count) {
+    SettingsHooks none;
+    OpenSettings(hi, cfg, none);
+    if (!S.hwnd) return false;
+    OpenAnim();
+    if (!G.hwnd) return false;
+    AnimSetCount(count, true);
+    for (int i = 0; i < 120; i++) AnimTick();
+    UpdateWindow(G.hwnd);
+    RECT r; GetWindowRect(G.hwnd, &r);
+    int w = r.right - r.left, h = r.bottom - r.top;
+    HDC sdc = GetDC(nullptr), mdc = CreateCompatibleDC(sdc);
+    BITMAPINFO bi = {}; bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h; bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(sdc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ old = SelectObject(mdc, bmp);
+    PrintWindow(G.hwnd, mdc, PW_RENDERFULLCONTENT);
     HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     bool ok = f != INVALID_HANDLE_VALUE;
     if (ok) {

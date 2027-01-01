@@ -216,6 +216,7 @@ static void OpenSettingsWindow() {
     hk.saverChanged = [] { g.saver.Reload(); };
     hk.taskbarOff = [] { g.saver.RestoreTaskbars(); };
     hk.paused = [] { return g.saver.Paused(); };
+    hk.testNow = [] { g.saver.ActivateNow(); };
     OpenSettings(g.hi, &g.cfg, hk);
 }
 
@@ -413,6 +414,22 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     if (argc >= 2) {
         if (!wcscmp(argv[1], L"--selftest")) return RunSelfTest();
         if (!wcscmp(argv[1], L"--settings-shot") && argc >= 3) { Config c; c.Load(); return SettingsSnapshot(hi, &c, argv[2]) ? 0 : 1; }
+        if (!wcscmp(argv[1], L"--bench-drops") && argc >= 3) {
+            Config c; c.Load(); int n = _wtoi(argv[2]); int W = 1920, H = 1080, cp = c.cellPx;
+            HDC sdc = GetDC(nullptr); HDC m = CreateCompatibleDC(sdc); HBITMAP b = CreateCompatibleBitmap(sdc, W, H); SelectObject(m, b);
+            RECT all = {0, 0, W, H}; FillRect(m, &all, (HBRUSH)GetStockObject(BLACK_BRUSH));
+            DropField f; f.Init(W / cp, H / cp, n, 12345u, n >= 40);
+            LARGE_INTEGER q0, q1, fq; QueryPerformanceFrequency(&fq); const int N = 300;
+            FILETIME a0, a1, k0, k1, u0, u1; GetProcessTimes(GetCurrentProcess(), &a0, &a1, &k0, &u0);
+            QueryPerformanceCounter(&q0); for (int i = 0; i < N; i++) f.Update(m, cp, 1.0f / 15.0f); QueryPerformanceCounter(&q1);
+            GetProcessTimes(GetCurrentProcess(), &a0, &a1, &k1, &u1);
+            auto ft = [](FILETIME x) { return (double)(((unsigned long long)x.dwHighDateTime << 32) | x.dwLowDateTime) / 1e4; };
+            double ms = (double)(q1.QuadPart - q0.QuadPart) * 1000.0 / fq.QuadPart / N, cpu = (ft(k1) + ft(u1) - ft(k0) - ft(u0)) / N;
+            wchar_t o[200]; swprintf_s(o, L"gotas=%d celda=%dpx: %.3f ms por cuadro (CPU %.3f ms) -> a 15 fps: %.2f %% de un nucleo por monitor 1080p\n", n, cp, ms, cpu, cpu * 15 / 10.0);
+            char ob[300]; int nb = WideCharToMultiByte(CP_UTF8, 0, o, -1, ob, 300, nullptr, nullptr); HANDLE ho = GetStdHandle(STD_OUTPUT_HANDLE); DWORD w; WriteFile(ho, ob, nb - 1, &w, nullptr);
+            return 0;
+        }
+        if (!wcscmp(argv[1], L"--anim-shot") && argc >= 4) { Config c; c.Load(); return AnimSnapshot(hi, &c, argv[2], _wtoi(argv[3])) ? 0 : 1; }
         if (!wcscmp(argv[1], L"--popup-shot") && argc >= 3) {
             std::vector<PopupItem> it = {{1, L"Abrir configuracion", L"", false, false, false}, {2, L"Contador de FPS", L"Ctrl+Alt+F", true, true, false}, {3, L"Protector manual", L"Ctrl+Alt+S", false, false, false}, {4, L"Pausar protector", L"Ctrl+Alt+P", false, false, false}, {5, L"Iniciar con Windows", L"", true, true, false}, {6, L"Abrir archivo .ini", L"", false, false, false}, {7, L"Salir", L"", false, true, false}};
             return PopupSnapshot(hi, it, argv[2]) ? 0 : 1;
