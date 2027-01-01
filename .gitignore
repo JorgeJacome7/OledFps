@@ -2,6 +2,5 @@ build/
 *.log
 OledFps.ini
 *.bmp
-*.png
 *.exe
 *.obj
