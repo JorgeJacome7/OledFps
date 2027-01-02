@@ -108,9 +108,13 @@ static const wchar_t* kDefaultIni =
     L"; Reaparece al mover el mouse o pulsar una tecla, sin tocar el ajuste de ocultar de Windows.\r\n"
     L"ocultar_barra_minutos=0\r\n"
     L"; registro=1 escribe OledFps.log junto al .exe con lo que abre, cierra o bloquea el protector (sin teclas concretas).\r\n"
-    L"registro=0\r\n"    L"gotas=6\r\n"
+    L"registro=0\r\n"    L"; gotas del protector: cantidad (1 a 5000), cuadros por segundo (5 a 60), tamano de la celda en px (0 = automatico),\r\n"
+    L"; estilo (0 = puntos, 1 = estela suave) y redondez (0 = cuadrado, 100 = circulo). Tambien desde Configuracion.\r\n"
+    L"gotas=6\r\n"
     L"fps=15\r\n"
-    L"pixel=4\r\n"
+    L"pixel=0\r\n"
+    L"estilo=0\r\n"
+    L"redondez=70\r\n"
     L"atajo_pausar=ctrl+alt+p\r\n"
     L"atajo_probar=ctrl+alt+s\r\n"
     L"\r\n"
@@ -174,9 +178,12 @@ void Config::Load() {
     animatedDesktop = S(L"protector", L"fondo_animado_monitores", L"");
     hideTaskbarMin = (double)I(L"protector", L"ocultar_barra_minutos", 0);
     logEnabled = I(L"protector", L"registro", 0) != 0;
-    drops = std::clamp(I(L"protector", L"gotas", 6), 1, 500);
+    drops = std::clamp(I(L"protector", L"gotas", 6), 1, 5000);
     saverFps = std::clamp(I(L"protector", L"fps", 15), 5, 60);
-    cellPx = std::clamp(I(L"protector", L"pixel", 4), 2, 16);
+    cellPx = std::clamp(I(L"protector", L"pixel", 0), 0, 24);
+    if (cellPx == 1) cellPx = 2;
+    dropStyle = std::clamp(I(L"protector", L"estilo", 0), 0, 1);
+    dropRound = std::clamp(I(L"protector", L"redondez", 70), 0, 100);
     if (ParseHotkey(S(L"protector", L"atajo_pausar", L"ctrl+alt+p"), &h)) hkPause = h;
     if (ParseHotkey(S(L"protector", L"atajo_probar", L"ctrl+alt+s"), &h)) hkSaverNow = h;
 

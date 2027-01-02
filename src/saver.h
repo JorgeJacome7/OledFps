@@ -2,6 +2,7 @@
 #pragma once
 #include <windows.h>
 #include "drops.h"
+#include <memory>
 #include <string>
 #include <vector>
 #include "config.h"
@@ -40,7 +41,7 @@ public:
 
 private:
     struct Win {
-        HWND hwnd; RECT rc; DropField field;
+        HWND hwnd; RECT rc; std::shared_ptr<DropField> field;
     };
     ULONGLONG IdleMs() const;
     bool TargetsAllMonitors(const std::vector<MonitorInfo>& all, const std::vector<MonitorInfo>& targets) const;

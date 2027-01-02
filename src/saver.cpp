@@ -202,7 +202,12 @@ void Saver::Show(const std::vector<MonitorInfo>& targets, bool forced) {
                                  m.rc.left, m.rc.top, m.rc.right - m.rc.left, m.rc.bottom - m.rc.top,
                                  nullptr, nullptr, GetModuleHandleW(nullptr), this);
         if (!w.hwnd) continue;
-        w.field.Init((int)(w.rc.right - w.rc.left) / cfg_->cellPx, (int)(w.rc.bottom - w.rc.top) / cfg_->cellPx, cfg_->drops, (uint32_t)(Rand() * 4e9f) + 1, cfg_->drops >= 40);
+        {
+            DropParams dp; dp.w = (int)(w.rc.right - w.rc.left); dp.h = (int)(w.rc.bottom - w.rc.top);
+            dp.cell = ResolveCell(cfg_->cellPx, dp.h); dp.count = cfg_->drops; dp.style = cfg_->dropStyle; dp.round = cfg_->dropRound;
+            dp.rainbow = cfg_->drops >= 40; dp.seed = (uint32_t)(Rand() * 4e9f) + 1;
+            w.field = std::make_shared<DropField>(); w.field->Init(dp);
+        }
         // por encima de la barra de tareas, sin activarse ni tomar el foco
         SetWindowPos(w.hwnd, HWND_TOPMOST, m.rc.left, m.rc.top, m.rc.right - m.rc.left, m.rc.bottom - m.rc.top,
                      SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -256,7 +261,7 @@ void Saver::OnAnimTimer() {
             return;
         }
         state_ = Black;             // solo algunos monitores: negro puro sin gotas
-        for (auto& w : wins_) { HDC dc = GetDC(w.hwnd); RECT r = {0, 0, w.rc.right - w.rc.left, w.rc.bottom - w.rc.top}; FillRect(dc, &r, (HBRUSH)GetStockObject(BLACK_BRUSH)); ReleaseDC(w.hwnd, dc); }
+        for (auto& w : wins_) { w.field.reset(); HDC dc = GetDC(w.hwnd); RECT r = {0, 0, w.rc.right - w.rc.left, w.rc.bottom - w.rc.top}; FillRect(dc, &r, (HBRUSH)GetStockObject(BLACK_BRUSH)); ReleaseDC(w.hwnd, dc); }
         SetTimer(owner_, ID_ANIM, 250, nullptr);
         return;
     }
@@ -264,11 +269,12 @@ void Saver::OnAnimTimer() {
 
     float dt = 1.0f / std::max(1, cfg_->saverFps);
     t_ += dt;
-    int cp = cfg_->cellPx;
     for (auto& w : wins_) {
+        if (!w.field) continue;
         HDC dc = GetDC(w.hwnd);
         if (!dc) continue;
-        w.field.Update(dc, cp, dt);
+        w.field->Update(dt);
+        w.field->Blit(dc, 0, 0);
         ReleaseDC(w.hwnd, dc);
     }
 }

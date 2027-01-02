@@ -234,7 +234,7 @@ static std::wstring HotkeyText(const Hotkey& h) {
 static void ShowMenu() {
     enum { M_SET = 1, M_FPS, M_NOW, M_PAUSE, M_START, M_INI, M_QUIT };
     std::vector<PopupItem> it;
-    it.push_back({M_SET, L"Abrir configuracion", L"", false, false, false});
+    it.push_back({M_SET, L"Abrir configuración", L"", false, false, false});
     it.push_back({M_FPS, L"Contador de FPS", HotkeyText(g.cfg.hkFps), g.overlay.Visible(), true, false});
     it.push_back({M_NOW, L"Protector manual", HotkeyText(g.cfg.hkSaverNow), false, false, false});
     it.push_back({M_PAUSE, L"Pausar protector", HotkeyText(g.cfg.hkPause), g.saver.Paused(), false, false});
@@ -414,24 +414,29 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int) {
     if (argc >= 2) {
         if (!wcscmp(argv[1], L"--selftest")) return RunSelfTest();
         if (!wcscmp(argv[1], L"--settings-shot") && argc >= 3) { Config c; c.Load(); return SettingsSnapshot(hi, &c, argv[2]) ? 0 : 1; }
-        if (!wcscmp(argv[1], L"--bench-drops") && argc >= 3) {
-            Config c; c.Load(); int n = _wtoi(argv[2]); int W = 1920, H = 1080, cp = c.cellPx;
-            HDC sdc = GetDC(nullptr); HDC m = CreateCompatibleDC(sdc); HBITMAP b = CreateCompatibleBitmap(sdc, W, H); SelectObject(m, b);
-            RECT all = {0, 0, W, H}; FillRect(m, &all, (HBRUSH)GetStockObject(BLACK_BRUSH));
-            DropField f; f.Init(W / cp, H / cp, n, 12345u, n >= 40);
+        if (!wcscmp(argv[1], L"--ui-check") && argc >= 3) { Config c; c.Load(); std::wstring rp = std::wstring(argv[2]) + L"\\resultado.txt"; _wfreopen(rp.c_str(), L"w,ccs=UTF-8", stdout); int rc = UiCheck(hi, &c, argv[2]); fflush(stdout); return rc; }
+        if (!wcscmp(argv[1], L"--bench-drops") && argc >= 5) {
+            // --bench-drops <gotas> <ancho> <alto> [celda(0=auto)] [estilo] [fps]: coste de dibujo en memoria, sin tocar la pantalla
+            int n = _wtoi(argv[2]), W = _wtoi(argv[3]), H = _wtoi(argv[4]);
+            DropParams p; p.w = W; p.h = H; p.count = n; p.cell = ResolveCell(argc > 5 ? _wtoi(argv[5]) : 0, H);
+            p.style = argc > 6 ? _wtoi(argv[6]) : 0; p.round = 70; p.rainbow = n >= 40; p.seed = 12345u;
+            int fps = argc > 7 ? _wtoi(argv[7]) : 15;
+            DropField f; f.Init(p);
+            HDC sdc = GetDC(nullptr); HDC dst = CreateCompatibleDC(sdc); HBITMAP b = CreateCompatibleBitmap(sdc, W, H); SelectObject(dst, b);
+            for (int i = 0; i < 30; i++) { f.Update(1.0f / fps); f.Blit(dst, 0, 0); }
             LARGE_INTEGER q0, q1, fq; QueryPerformanceFrequency(&fq); const int N = 300;
             FILETIME a0, a1, k0, k1, u0, u1; GetProcessTimes(GetCurrentProcess(), &a0, &a1, &k0, &u0);
-            QueryPerformanceCounter(&q0); for (int i = 0; i < N; i++) f.Update(m, cp, 1.0f / 15.0f); QueryPerformanceCounter(&q1);
-            GetProcessTimes(GetCurrentProcess(), &a0, &a1, &k1, &u1);
+            QueryPerformanceCounter(&q0); for (int i = 0; i < N; i++) { f.Update(1.0f / fps); f.Blit(dst, 0, 0); } QueryPerformanceCounter(&q1);
+            GetProcessTimes(GetCurrentProcess(), &a1, &a1, &k1, &u1);
             auto ft = [](FILETIME x) { return (double)(((unsigned long long)x.dwHighDateTime << 32) | x.dwLowDateTime) / 1e4; };
             double ms = (double)(q1.QuadPart - q0.QuadPart) * 1000.0 / fq.QuadPart / N, cpu = (ft(k1) + ft(u1) - ft(k0) - ft(u0)) / N;
-            wchar_t o[200]; swprintf_s(o, L"gotas=%d celda=%dpx: %.3f ms por cuadro (CPU %.3f ms) -> a 15 fps: %.2f %% de un nucleo por monitor 1080p\n", n, cp, ms, cpu, cpu * 15 / 10.0);
-            char ob[300]; int nb = WideCharToMultiByte(CP_UTF8, 0, o, -1, ob, 300, nullptr, nullptr); HANDLE ho = GetStdHandle(STD_OUTPUT_HANDLE); DWORD w; WriteFile(ho, ob, nb - 1, &w, nullptr);
+            wchar_t o[300]; swprintf_s(o, L"gotas=%d %dx%d celda=%d estilo=%d %dfps: %.3f ms por cuadro (CPU %.3f ms) -> %.2f %% de un nucleo\n", n, W, H, p.cell, p.style, fps, ms, cpu, cpu * fps / 10.0);
+            char ob[400]; int nb = WideCharToMultiByte(CP_UTF8, 0, o, -1, ob, 400, nullptr, nullptr); HANDLE ho = GetStdHandle(STD_OUTPUT_HANDLE); DWORD w; WriteFile(ho, ob, nb - 1, &w, nullptr);
             return 0;
         }
-        if (!wcscmp(argv[1], L"--anim-shot") && argc >= 4) { Config c; c.Load(); return AnimSnapshot(hi, &c, argv[2], _wtoi(argv[3])) ? 0 : 1; }
+        if (!wcscmp(argv[1], L"--anim-shot") && argc >= 4) { Config c; c.Load(); if (argc > 4) c.dropStyle = _wtoi(argv[4]); if (argc > 5) c.cellPx = _wtoi(argv[5]); if (argc > 6) c.dropRound = _wtoi(argv[6]); return AnimSnapshot(hi, &c, argv[2], _wtoi(argv[3])) ? 0 : 1; }
         if (!wcscmp(argv[1], L"--popup-shot") && argc >= 3) {
-            std::vector<PopupItem> it = {{1, L"Abrir configuracion", L"", false, false, false}, {2, L"Contador de FPS", L"Ctrl+Alt+F", true, true, false}, {3, L"Protector manual", L"Ctrl+Alt+S", false, false, false}, {4, L"Pausar protector", L"Ctrl+Alt+P", false, false, false}, {5, L"Iniciar con Windows", L"", true, true, false}, {6, L"Abrir archivo .ini", L"", false, false, false}, {7, L"Salir", L"", false, true, false}};
+            std::vector<PopupItem> it = {{1, L"Abrir configuración", L"", false, false, false}, {2, L"Contador de FPS", L"Ctrl+Alt+F", true, true, false}, {3, L"Protector manual", L"Ctrl+Alt+S", false, false, false}, {4, L"Pausar protector", L"Ctrl+Alt+P", false, false, false}, {5, L"Iniciar con Windows", L"", true, true, false}, {6, L"Abrir archivo .ini", L"", false, false, false}, {7, L"Salir", L"", false, true, false}};
             return PopupSnapshot(hi, it, argv[2]) ? 0 : 1;
         }
         if (!wcscmp(argv[1], L"--fps-test")) return RunFpsTest(argc >= 3 ? _wtoi(argv[2]) : 10);

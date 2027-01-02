@@ -16,3 +16,4 @@ void OpenSettings(HINSTANCE hi, Config* cfg, const SettingsHooks& hooks);
 void CloseSettings();        // al salir de la app
 bool SettingsSnapshot(HINSTANCE hi, Config* cfg, const wchar_t* path);   // solo para pruebas
 bool AnimSnapshot(HINSTANCE hi, Config* cfg, const wchar_t* path, int count);   // solo para pruebas
+int UiCheck(HINSTANCE hi, Config* cfg, const wchar_t* dir);                      // solo para pruebas: mueve los controles y revisa el repintado

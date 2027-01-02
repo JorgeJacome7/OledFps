@@ -16,7 +16,7 @@ if not defined VCVARS set "VCVARS=%ProgramFiles(x86)%\Microsoft Visual Studio\20
 call "%VCVARS%" >nul || (echo No se encontro vcvars64.bat & exit /b 1)
 
 rc /nologo /fo "%OUT%\obj\app.res" "%ROOT%res\oledfps.rc" || exit /b 1
-set CFLAGS=/nologo /std:c++latest /O2 /MT /EHsc /GL /DNDEBUG /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN=0 /DNOMINMAX /W3 /I"%PM%" /I"%PM%\PresentData" /Fo"%OUT%\obj\\"
+set CFLAGS=/nologo /std:c++latest /O2 /MT /EHsc /GL /DNDEBUG /utf-8 /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN=0 /DNOMINMAX /W3 /I"%PM%" /I"%PM%\PresentData" /Fo"%OUT%\obj\\"
 cl %CFLAGS% /MP /Fe:"%OUT%\OledFps.exe" ^
   "%OUT%\obj\app.res" ^
   "%ROOT%src\main.cpp" "%ROOT%src\config.cpp" "%ROOT%src\fps.cpp" "%ROOT%src\overlay.cpp" "%ROOT%src\pad.cpp" "%ROOT%src\saver.cpp" "%ROOT%src\gpu.cpp" "%ROOT%src\audio.cpp" "%ROOT%src\settings.cpp" "%ROOT%src\popup.cpp" "%ROOT%src\drops.cpp" ^

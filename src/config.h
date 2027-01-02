@@ -40,7 +40,9 @@ struct Config {
     bool logEnabled = false;           // registro local opcional (OledFps.log)
     int drops = 6;                        // gotas por monitor
     int saverFps = 15;
-    int cellPx = 4;                       // lado de cada "pixel" de la gota
+    int cellPx = 0;                       // lado de cada celda de la gota en px; 0 = automatico segun la pantalla
+    int dropStyle = 0;                    // 0 = puntos, 1 = estela suave
+    int dropRound = 70;                   // 0 = cuadrado ... 100 = circulo
     Hotkey hkPause{MOD_CONTROL | MOD_ALT, 'P'};
     Hotkey hkSaverNow{MOD_CONTROL | MOD_ALT, 'S'};
 
